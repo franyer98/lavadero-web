@@ -552,3 +552,22 @@ body.trab-reg #form{margin-top:12px}
 .fiado-acc .conf-btn{margin-top:0}
 .conf-btn.tr{background:#2A6F97}
 @media (prefers-color-scheme:dark){.fiados h2 small{color:#F5C431}}
+
+/* Iniciales del negocio en la pantalla del PIN (clientes) */
+.logo-ini{width:120px;height:120px;border-radius:22px;margin:0 auto;display:grid;place-items:center;background:var(--wax);color:var(--wax-ink);font:800 50px/1 var(--display);letter-spacing:.02em;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.logo-ini[hidden]{display:none}
+/* Mis clientes */
+.clientes{display:grid;gap:8px;margin-top:8px}
+.cli{border:1px solid var(--line,#ddd);border-radius:12px;padding:10px 12px}
+.cli-top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cli-top b{font-weight:700}
+.cli-sub{font-size:13px;opacity:.75;margin-top:2px}
+.cli-est{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:#e5f5ec;color:#0b7a4a;white-space:nowrap}
+.cli-est.off{background:#fde8e8;color:#b42318}
+.cli-est.frio{background:#fff4d6;color:#8a5a00}
+.cli-acc{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.cli-acc button{min-height:40px}
+.cli-nuevo{margin-top:12px;border:2px solid var(--wax);border-radius:12px;padding:12px}
+.cli-nuevo .pins{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.cli-nuevo .pins div{border-radius:10px;padding:8px;background:rgba(0,0,0,.05);text-align:center}
+.cli-nuevo .pins b{display:block;font-size:26px;letter-spacing:.12em}

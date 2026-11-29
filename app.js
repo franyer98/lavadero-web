@@ -6,7 +6,7 @@
   const PLURAL = { Carro: "carros", Moto: "motos", Mototaxi: "mototaxis", Turbo: "turbos", Motocarguero: "motocargueros" };
   const PAGOS = ["Efectivo", "Nequi", "Daviplata", "Transferencia"];
   const GASTOS = ["Jabón/insumos", "Almuerzo", "Agua/luz", "Pago trabajador", "Otro"];
-  const APP_VERSION = "2026-11-10 21:33";
+  const APP_VERSION = "2026-11-29 18:21";
   const REFRESCO_MS = 20000;
   const ERRORES = {
     x_pin: "PIN incorrecto.",
@@ -16,7 +16,10 @@
     NO_EXISTE: "Ese registro ya no existe.",
     VALOR_INVALIDO: "Escribe un valor mayor a cero.",
     PIN_4_A_6_DIGITOS: "El PIN debe tener entre 4 y 6 dígitos.",
-    PIN_REPETIDO: "Ese PIN ya lo usa la otra persona. Elige otro.",
+    PIN_REPETIDO: "Ese PIN no está disponible. Elige otro.",
+    x_suspendido: "Este negocio está pausado. Comunícate con quien te dio la app.",
+    SOLO_ADMIN: "Solo el administrador puede hacer eso.",
+    FALTA_NOMBRE: "Escribe el nombre del negocio.",
     RED: "Sin conexión. Revisa los datos o el wifi e intenta de nuevo."
   };
 
@@ -117,7 +120,8 @@
       const r = await rpc("entrar", { p_pin: pin });
       S.pin = pin; S.rol = r.rol; S.hoy = r.hoy; S.fecha = r.hoy;
       S.cfg = normCfg(r.config);
-      lsSet("lav_pin", pin); lsSet("lav_rol", r.rol); lsSet("lav_cfg", JSON.stringify(S.cfg));
+      S.negocio = Number(r.negocio) || 1;
+      lsSet("lav_pin", pin); lsSet("lav_rol", r.rol); lsSet("lav_cfg", JSON.stringify(S.cfg)); lsSet("lav_negocio", String(S.negocio));
       mostrarApp();
     } catch (e) {
       pinBuf = ""; drawDots();
@@ -136,6 +140,7 @@
     $("app").hidden = true; $("login").hidden = false;
     pinBuf = ""; drawDots(); drawPad();
     $("loginName").textContent = lsGet("lav_nombre") || "Caja del Lavadero";
+    renderLogo();
   }
   // Avisos en segundo plano (solo en la app instalada, solo para el dueño)
   function pluginAvisos() {
@@ -167,6 +172,7 @@
     $("login").hidden = true; $("app").hidden = false;
     document.querySelectorAll(".solo-dueno").forEach(el => (el.hidden = !esDueno()));
     document.querySelectorAll(".solo-trab").forEach(el => (el.hidden = esDueno()));
+    document.querySelectorAll(".solo-admin").forEach(el => (el.hidden = !esAdmin()));
     $("tabs").hidden = false;
     $("tab-dia").textContent = esDueno() ? "Caja" : "Registrar";
     $("whoRol").textContent = esDueno() ? "Dueño" : "Trabajador";
@@ -190,7 +196,7 @@
     document.body.classList.toggle("trab-cta", !esDueno() && t === "cta"); $("view-hist").hidden = t !== "hist"; $("view-aj").hidden = t !== "aj"; $("view-gan").hidden = t !== "gan";
     lsSet("lav_tab", t);
     if (t === "hist") { cargarHist(); cargarMeses(); }
-    if (t === "aj") { renderCfgEditor(); verEstadoSql(); }
+    if (t === "aj") { renderCfgEditor(); if (esAdmin()) { verEstadoSql(); cargarClientes(); } }
     if (t === "gan") { renderGanancias(); cargarGanancias(); }
   }
   document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
@@ -199,6 +205,26 @@
   function renderBrand() {
     $("brandName").textContent = S.cfg.nombre || "Lavadero";
     if (S.cfg.nombre) lsSet("lav_nombre", S.cfg.nombre);
+    renderLogo();
+  }
+  // Negocio del celular: 1 = el lavadero original (instalaciones viejas sin dato también son el 1)
+  function negocioActual() {
+    if (S.negocio) return S.negocio;
+    const g = lsGet("lav_negocio");
+    if (g) return Number(g) || 1;
+    return lsGet("lav_nombre") ? 1 : 0;   // 0 = celular nuevo que aún no ha entrado
+  }
+  const esAdmin = () => esDueno() && negocioActual() === 1;
+  // El logo propio solo es del negocio 1; los demás ven sus iniciales
+  function renderLogo() {
+    const img = document.querySelector("#login .logo-img"), ini = $("logoIni");
+    if (!img || !ini) return;
+    const propio = negocioActual() === 1;
+    img.hidden = !propio; ini.hidden = propio;
+    if (!propio) {
+      const n = (lsGet("lav_nombre") || "Caja").replace(/^(lavadero|lava ?autos|autolavado|car ?wash)\s+/i, "");
+      ini.textContent = n.split(/\s+/).filter(w => /\w/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "$";
+    }
   }
 
   // ---------- Sin señal: fila de espera ----------
@@ -962,7 +988,7 @@
     } catch (e) {}
   }
   // Voz para el trabajador; campanita para el dueño
-  const nombreTrab = () => (ajustes().trabajador || "Mauricio").trim();
+  const nombreTrab = () => (ajustes().trabajador || "Trabajador").trim();
 
   // Voz natural de mujer (frases grabadas con Piper, en voz/). Si no hay grabación, usa la voz del celular.
   const vozCache = {};
@@ -1354,7 +1380,7 @@
     $("cfgNombre").value = S.cfg.nombre;
     $("cfgTrab").value = nombreTrab();
     $("cfgMeta").value = pesosAMiles(metaDiaria());
-    $("cfgDescanso").value = ajustes().descansoInicio || "2026-11-01";
+    $("cfgDescanso").value = ajustes().descansoInicio || "";
     $("cfgDescansoCada").value = String(Number(ajustes().descansoCada) || 14);
     tdDraft = transfDestino(); drawTd();
     if (!$("expDesde").value) { $("expDesde").value = S.hoy.slice(0, 8) + "01"; $("expHasta").value = S.hoy; }
@@ -1364,7 +1390,7 @@
   $("saveCfg").addEventListener("click", async () => {
     const nombre = $("cfgNombre").value.trim();
     try {
-      const servicios = (S.cfg.servicios || []).filter(x => !(x && x.tipo === "ajuste")).concat([Object.assign({}, ajustes(), { tipo: "ajuste", transf: tdDraft, trabajador: $("cfgTrab").value.trim() || "Mauricio", meta: milesAPesos($("cfgMeta").value) || 100000, descansoInicio: $("cfgDescanso").value || "2026-11-01", descansoCada: Number($("cfgDescansoCada").value) || 14 })]);
+      const servicios = (S.cfg.servicios || []).filter(x => !(x && x.tipo === "ajuste")).concat([Object.assign({}, ajustes(), { tipo: "ajuste", transf: tdDraft, trabajador: $("cfgTrab").value.trim() || "Trabajador", meta: milesAPesos($("cfgMeta").value) || 100000, descansoInicio: $("cfgDescanso").value || "", descansoCada: Number($("cfgDescansoCada").value) || 14 })]);
       await rpc("guardar_config", { p_pin: S.pin, p_nombre: nombre, p_servicios: servicios });
       S.cfg.nombre = nombre; S.cfg.servicios = servicios; renderBrand(); renderDia(); renderDescanso(); toast("Guardado"); activarAvisos();
     } catch (e) { toast(e.message); }
@@ -1378,6 +1404,76 @@
       if (rol === "dueno") { S.pin = nuevo; lsSet("lav_pin", nuevo); activarAvisos(); }
       $("pinNuevo").value = "";
       toast(rol === "dueno" ? "Tu PIN cambió" : "PIN del trabajador cambiado. Dáselo en persona.");
+    } catch (e) { toast(e.message); }
+  });
+
+  // ---------- Mis clientes (solo el administrador: dueño del negocio 1) ----------
+  async function cargarClientes() {
+    const box = $("clientesLista");
+    try {
+      const r = await rpc("negocios_ver", { p_pin: S.pin });
+      const lista = r.negocios || [];
+      if (!lista.length) { box.innerHTML = `<p class="hint">Aún no tienes clientes. Crea el primero abajo.</p>`; return; }
+      box.innerHTML = lista.map(n => {
+        const frio = n.activo && Number(n.dias_uso_30d) === 0;
+        const est = !n.activo ? ["off", "Pausado"] : frio ? ["frio", "Sin uso"] : ["", "Activo"];
+        return `<div class="cli"><div class="cli-top"><b>${esc(n.nombre)}</b><span class="cli-est ${est[0]}">${est[1]}</span></div>
+          <div class="cli-sub">Desde ${esc(n.creado)} · ${Number(n.ventas_30d)} lavados en 30 días · usó la app ${Number(n.dias_uso_30d)} ${Number(n.dias_uso_30d) === 1 ? "día" : "días"}${n.ultimo_uso ? " · último uso " + esc(n.ultimo_uso) : ""}${n.notas ? "<br>" + esc(n.notas) : ""}</div>
+          <div class="cli-acc"><button type="button" class="ghost" data-cli-act="${n.id}" data-on="${n.activo ? 0 : 1}">${n.activo ? "Pausar" : "Reactivar"}</button>
+          <button type="button" class="ghost" data-cli-pin="${n.id}" data-nombre="${esc(n.nombre)}">PIN nuevos</button></div></div>`;
+      }).join("");
+    } catch (e) { box.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
+  }
+  function mensajeCliente(nombre, pd, pt) {
+    return `¡Hola! Ya quedó lista la app de caja para ${nombre} 🚗\n\n` +
+      `1. Descárgala aquí: ${URL_APK}\n` +
+      `2. Ábrela e instálala (si el celular pregunta, permite instalar apps de este origen).\n` +
+      `3. Entra con tu PIN de dueño: ${pd}\n\n` +
+      `El PIN del trabajador es ${pt}: dáselo a él en persona. Puedes cambiar los dos en Ajustes.\n` +
+      `También funciona desde el navegador: ${URL_WEB}`;
+  }
+  async function compartirTexto(texto, hintId) {
+    const C = window.Capacitor, P = C && C.Plugins;
+    try {
+      if (P && P.Share && C.isNativePlatform && C.isNativePlatform()) return await P.Share.share({ title: "App de la caja", text: texto, dialogTitle: "Enviar" });
+      if (navigator.share) return await navigator.share({ title: "App de la caja", text: texto });
+      await navigator.clipboard.writeText(texto); if (hintId) $(hintId).textContent = "Mensaje copiado. Pégalo en WhatsApp.";
+    } catch (e) {
+      try { await navigator.clipboard.writeText(texto); if (hintId) $(hintId).textContent = "Mensaje copiado. Pégalo en WhatsApp."; } catch (_) {}
+    }
+  }
+  function mostrarPinesCliente(nombre, pd, pt) {
+    const el = $("cliNuevo");
+    el.hidden = false;
+    el.innerHTML = `<b>${esc(nombre)}</b><div class="pins"><div>Dueño<b>${esc(pd)}</b></div><div>Trabajador<b>${esc(pt)}</b></div></div>
+      <div class="hint">Anótalos: por seguridad no se vuelven a mostrar (si se pierden, usa "PIN nuevos").</div>
+      <button type="button" class="primary" id="cliEnviar">Enviar al cliente por WhatsApp</button><div class="hint" id="cliEnviarHint"></div>`;
+    $("cliEnviar").addEventListener("click", () => compartirTexto(mensajeCliente(nombre, pd, pt), "cliEnviarHint"));
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  $("cliCrear").addEventListener("click", async () => {
+    const nombre = $("cliNombre").value.trim();
+    if (!nombre) return toast(ERRORES.FALTA_NOMBRE);
+    const b = $("cliCrear"); b.disabled = true;
+    try {
+      const r = await rpc("negocio_crear", { p_pin: S.pin, p: { nombre, trabajador: $("cliTrab").value.trim(), notas: $("cliNota").value.trim() } });
+      $("cliNombre").value = ""; $("cliTrab").value = ""; $("cliNota").value = "";
+      mostrarPinesCliente(r.nombre, r.pin_dueno, r.pin_trabajador);
+      cargarClientes();
+    } catch (e) { toast(e.message); }
+    b.disabled = false;
+  });
+  $("clientesLista").addEventListener("click", async ev => {
+    const a = ev.target.closest("[data-cli-act]"), p = ev.target.closest("[data-cli-pin]");
+    try {
+      if (a) {
+        await rpc("negocio_activar", { p_pin: S.pin, p_id: Number(a.dataset.cliAct), p_activo: a.dataset.on === "1" });
+        toast(a.dataset.on === "1" ? "Negocio reactivado" : "Negocio pausado: ya no pueden entrar");
+        cargarClientes();
+      } else if (p) {
+        const r = await rpc("negocio_nuevos_pines", { p_pin: S.pin, p_id: Number(p.dataset.cliPin) });
+        mostrarPinesCliente(p.dataset.nombre, r.pin_dueno, r.pin_trabajador);
+      }
     } catch (e) { toast(e.message); }
   });
 
@@ -1439,7 +1535,7 @@
 
   // ---------- Días de descanso del trabajador ----------
   function proximosDescansos(n) {
-    const ini = ajustes().descansoInicio || "2026-11-01", cada = Number(ajustes().descansoCada) || 14;
+    const ini = ajustes().descansoInicio, cada = Number(ajustes().descansoCada) || 14;
     const hoy = S.hoy || todayStr();
     const dif = d => Math.round((Date.parse(d + "T12:00:00Z") - Date.parse(hoy + "T12:00:00Z")) / 864e5);
     let f = ini;
@@ -1450,7 +1546,7 @@
   }
   function renderDescanso() {
     const el = $("descanso");
-    if (!S.rol) { el.hidden = true; return; }
+    if (!S.rol || !ajustes().descansoInicio) { el.hidden = true; return; }
     const { fechas, dif } = proximosDescansos(6);
     const d = dif(fechas[0]), n = nombreTrab() || "el trabajador";
     const largo = f => { const t = new Date(f + "T12:00:00Z").toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }); return t.charAt(0).toUpperCase() + t.slice(1); };

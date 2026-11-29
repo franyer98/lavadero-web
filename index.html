@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Las letras se cargan sin frenar la pantalla: si la señal es mala, abre con la letra del celular -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="app.css?v=2026-11-10_21:33">
+<link rel="stylesheet" href="app.css?v=2026-11-29_18:21">
 </head>
 <body>
 <!-- Animación de entrada: muñeco lavando un carro (se ve al abrir la app) -->
@@ -84,7 +84,8 @@
 <!-- ============ LOGIN ============ -->
 <section id="login" class="login" hidden>
   <div class="login-card">
-    <img class="logo-img" src="logo.png" alt="Lava Autos El Triunfo" width="120" height="120">
+    <img class="logo-img" src="logo.png" alt="Logo del lavadero" width="120" height="120">
+    <div class="logo-ini" id="logoIni" hidden aria-hidden="true">$</div>
     <h1 id="loginName">Caja del Lavadero</h1>
     <p class="hint">Escribe tu PIN y toca Entrar</p>
     <div class="dots" id="dots" aria-live="polite"></div>
@@ -310,7 +311,18 @@
       <button type="button" class="primary" id="compartirApp">Compartir por WhatsApp u otra app</button>
       <div class="hint" id="compartirHint"></div>
     </div>
-    <div class="panel">
+    <div class="panel solo-admin" id="clientesBox" hidden>
+      <h2>Mis clientes</h2>
+      <div class="hint">Negocios que usan la app. Cada uno ve solo sus datos.</div>
+      <div id="clientesLista" class="clientes"><p class="hint">Cargando…</p></div>
+      <h2 style="margin-top:14px">Crear negocio nuevo</h2>
+      <label class="field"><span>Nombre del negocio</span><input id="cliNombre" maxlength="60" placeholder="Ej. Lavadero El Brillante"></label>
+      <label class="field"><span>Nombre del trabajador</span><input id="cliTrab" maxlength="30" placeholder="Ej. Carlos"></label>
+      <label class="field"><span>Ciudad o nota (opcional)</span><input id="cliNota" maxlength="120" placeholder="Ej. Medellín · contacto por WhatsApp"></label>
+      <button type="button" class="primary" id="cliCrear">Crear negocio</button>
+      <div class="cli-nuevo" id="cliNuevo" hidden></div>
+    </div>
+    <div class="panel solo-admin" hidden>
       <h2>Conexión automática con Supabase</h2>
       <div class="nequi-estado" id="sqlEstado">Revisando…</div>
     </div>
@@ -325,12 +337,12 @@
       <label class="field"><span>Primer domingo de descanso</span><input type="date" id="cfgDescanso"></label>
       <label class="field"><span>Cada cuánto</span>
         <select id="cfgDescansoCada"><option value="7">Todos los domingos</option><option value="14">Un domingo cada 15 días</option><option value="21">Un domingo cada 3 semanas</option><option value="28">Un domingo al mes (cada 4 semanas)</option></select></label>
-      <div class="hint">Aparece arriba en la caja de los dos celulares. Toca "Guardar ajustes" abajo.</div>
+      <div class="hint">Aparece arriba en la caja de los dos celulares. Déjalo vacío si no aplica. Toca "Guardar ajustes" abajo.</div>
     </div>
     <div class="panel">
       <h2>Nombre del trabajador</h2>
-      <input id="cfgTrab" maxlength="30" placeholder="Ej. Mauricio">
-      <div class="hint">La voz lo dice al inicio: "Mauricio, agregaste una moto por valor de 12 mil pesos".</div>
+      <input id="cfgTrab" maxlength="30" placeholder="Ej. Carlos">
+      <div class="hint">Aparece en la caja y en los mensajes para el trabajador.</div>
     </div>
     <div class="panel">
       <h2>¿A qué cuenta llegan las transferencias?</h2>
@@ -375,7 +387,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="config.js?v=2026-11-10_21:33"></script>
-<script src="app.js?v=2026-11-10_21:33"></script>
+<script src="config.js?v=2026-11-29_18:21"></script>
+<script src="app.js?v=2026-11-29_18:21"></script>
 </body>
 </html>
