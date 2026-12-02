@@ -6,7 +6,7 @@
   const PLURAL = { Carro: "carros", Moto: "motos", Mototaxi: "mototaxis", Turbo: "turbos", Motocarguero: "motocargueros" };
   const PAGOS = ["Efectivo", "Nequi", "Daviplata", "Transferencia"];
   const GASTOS = ["Jabón/insumos", "Almuerzo", "Agua/luz", "Pago trabajador", "Otro"];
-  const APP_VERSION = "2026-12-02 07:09";
+  const APP_VERSION = "2026-12-02 07:47";
   const REFRESCO_MS = 20000;
   const ERRORES = {
     x_pin: "PIN incorrecto.",
@@ -1598,6 +1598,22 @@
       }).join("");
     } catch (e) { body.innerHTML = `<p class="hint" style="padding:0 16px">No se pudieron cargar las ganancias: ${esc(e.message)}</p>`; }
   }
+
+  // ---------- Autorreparación: pantalla vieja mezclada con código nuevo ----------
+  // Si el index.html guardado no es de esta versión, borra la copia y recarga desde internet.
+  (function repararMezcla() {
+    document.querySelectorAll("#intro").forEach(el => el.remove());   // restos de la animación antigua
+    if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(APP_VERSION)) return;   // en pruebas no aplica
+    const tag = APP_VERSION.replace(" ", "_");
+    const css = document.querySelector('link[href*="app.css"]');
+    if (!css || css.getAttribute("href").includes("v=" + tag)) return;
+    if (lsGet("lav_reparado") === tag) return;   // solo un intento por versión
+    lsSet("lav_reparado", tag);
+    const limpiar = window.caches ? caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("caja-") && k !== "caja-medios").map(k => caches.delete(k)))) : Promise.resolve();
+    limpiar.catch(() => {}).then(() => {
+      location.replace(location.pathname.replace(/index\.html$/, "") + "index.html?v=" + encodeURIComponent(tag) + "&r=" + Date.now());
+    });
+  })();
 
   // ---------- Arranque ----------
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
