@@ -6,7 +6,7 @@
   const PLURAL = { Carro: "carros", Moto: "motos", Mototaxi: "mototaxis", Turbo: "turbos", Motocarguero: "motocargueros" };
   const PAGOS = ["Efectivo", "Nequi", "Daviplata", "Transferencia"];
   const GASTOS = ["Jabón/insumos", "Almuerzo", "Agua/luz", "Pago trabajador", "Otro"];
-  const APP_VERSION = "2026-11-29 18:21";
+  const APP_VERSION = "2026-12-02 07:09";
   const REFRESCO_MS = 20000;
   const ERRORES = {
     x_pin: "PIN incorrecto.",
@@ -1026,7 +1026,6 @@
     if (esDueno() || !audioCtx) return;
     VEHICULOS.forEach(v => clipVoz(`voz/intro_${v.toLowerCase()}.mp3`).catch(() => {}));
   }
-  document.addEventListener("pointerdown", () => { if (S.rol && !esDueno()) precargarVoz(); }, { once: true, passive: true });
   async function avisarVenta(veh, valor, transf, frase) {
     if (esDueno()) { campanita(); return; }
     if (await vozNatural(veh, valor, transf)) return;
@@ -1600,15 +1599,6 @@
     } catch (e) { body.innerHTML = `<p class="hint" style="padding:0 16px">No se pudieron cargar las ganancias: ${esc(e.message)}</p>`; }
   }
 
-  // ---------- Animación de entrada ----------
-  (function intro() {
-    const el = document.getElementById("intro"); if (!el) return;
-    const quitar = () => { el.classList.add("sale"); setTimeout(() => el.remove(), 500); };
-    if (/[?&]v=/.test(location.search)) { el.remove(); return; }   // recarga por actualización: sin animación
-    el.addEventListener("click", quitar);
-    setTimeout(quitar, 2800);
-  })();
-
   // ---------- Arranque ----------
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -1631,7 +1621,7 @@
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) revisarVersion(); });
   setInterval(revisarVersion, 60 * 1000);
-  setTimeout(revisarVersion, 3000);
+  setTimeout(revisarVersion, 1500);
   $("appVer").textContent = "Versión " + APP_VERSION;
   $("appVer2").textContent = "Versión " + APP_VERSION;
   if (!CFG.SUPABASE_URL || !CFG.SUPABASE_KEY || CFG.SUPABASE_KEY.startsWith("PEGAR")) {

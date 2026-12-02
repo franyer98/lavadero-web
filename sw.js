@@ -1,53 +1,54 @@
-// Guarda la app en el celular para que abra sin internet.
-// Pantallas y código: primero internet (para recibir cambios), si no hay, la copia guardada.
-// Fotos y voz: primero la copia guardada (no cambian).
-const VERSION = "2026-11-29 18:21";
+// Guarda la app en el celular para que abra al instante y sin internet.
+// - Pantallas y código: se abren desde la copia guardada de esta versión (rápido).
+//   Cuando hay versión nueva, la app la detecta y recarga sola (index.html?v=...): eso sí va a internet.
+// - Fotos y voz: copia guardada permanente (no se vuelven a bajar con cada versión).
+const VERSION = "2026-12-02 07:09";
+const VTAG = VERSION.replace(" ", "_");
 const CACHE = "caja-" + VERSION;
+const MEDIOS = "caja-medios";
 const BASE = new URL("./", self.location).pathname;
-const NUCLEO = ["", "index.html", "app.js", "app.css", "config.js", "logo.png", "icon-192.png",
-  "fotos/carro.jpg", "fotos/moto.jpg", "fotos/mototaxi.jpg", "fotos/turbo.jpg", "fotos/motocarguero.jpg",
-  "voz/intro_carro.mp3", "voz/intro_moto.mp3", "voz/intro_mototaxi.mp3", "voz/intro_turbo.mp3", "voz/intro_motocarguero.mp3",
-  "voz/transferencia.mp3"].map(p => BASE + p);
-for (let n = 1; n <= 60; n++) NUCLEO.push(BASE + "voz/m" + n + ".mp3");
+const NUCLEO = ["index.html", "app.js", "app.css", "config.js", "logo.png", "icon-192.png"].map(p => BASE + p);
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(NUCLEO.map(u => c.add(new Request(u, { cache: "reload" })).catch(() => {})))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE)
+    .then(c => Promise.all(NUCLEO.map(u => c.add(new Request(u, { cache: "reload" })).catch(() => {}))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("caja-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys()
+    .then(ks => Promise.all(ks.filter(k => k.startsWith("caja-") && k !== CACHE && k !== MEDIOS).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
 });
+
+const guardar = (nombre, req, res) => { if (res && res.ok) { const copia = res.clone(); caches.open(nombre).then(c => c.put(req, copia)); } return res; };
+
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(BASE)) return;   // Supabase y otros: directo
-  if (url.pathname.endsWith(".apk")) return;
-  const estatico = /\/(fotos|voz)\/|\.(png|jpg|mp3)$/.test(url.pathname);
-  if (estatico) {
-    e.respondWith(caches.match(req, { ignoreSearch: true }).then(r => r || fetch(req).then(res => {
-      if (res.ok) { const copia = res.clone(); caches.open(CACHE).then(c => c.put(req, copia)); }
-      return res;
-    })));
+  if (/\.apk$|version\.txt$/.test(url.pathname)) return;                                // siempre de internet
+
+  // Fotos, voz e imágenes: primero la copia guardada (permanente)
+  if (/\/(fotos|voz)\/|\.(png|jpg|jpeg|mp3|webp)$/.test(url.pathname)) {
+    e.respondWith(caches.open(MEDIOS).then(c => c.match(req, { ignoreSearch: true }))
+      .then(r => r || caches.match(req, { ignoreSearch: true }))
+      .then(r => r || fetch(req).then(res => guardar(MEDIOS, req, res))));
     return;
   }
-  // Primero internet, pero si la señal está lenta (más de 3 s) abre con la copia guardada
-  // para no dejar la pantalla en negro. La app se actualiza sola cuando mejora la señal.
+
+  const v = url.searchParams.get("v");
   const nav = req.mode === "navigate";
-  const copiaGuardada = () => caches.match(req, { ignoreSearch: true }).then(r => r || (nav ? caches.match(BASE + "index.html") : undefined));
-  const red = fetch(req, { cache: "no-store" }).then(res => {
-    if (res.ok) { const copia = res.clone(); caches.open(CACHE).then(c => c.put(url.pathname === BASE ? BASE + "index.html" : req, copia)); }
-    return res;
-  });
-  e.respondWith((async () => {
-    try {
-      const r = await Promise.race([red, new Promise(ok => setTimeout(() => ok(null), 3000))]);
-      if (r) return r;
-      const c = await copiaGuardada();
-      return c || await red;
-    } catch (err) {
-      const c = await copiaGuardada();
-      if (c) return c;
-      throw err;
-    }
-  })());
+  // Pide una versión distinta a la guardada (actualización): ir a internet, con la copia como respaldo
+  const otraVersion = v && v !== VTAG;
+  if (otraVersion) {
+    e.respondWith(fetch(req, { cache: "no-store" }).catch(() =>
+      caches.match(req, { ignoreSearch: true }).then(r => r || (nav ? caches.match(BASE + "index.html") : Response.error()))));
+    return;
+  }
+  // Misma versión (o sin versión): al instante desde la copia guardada; si no está, de internet
+  const clave = nav || url.pathname === BASE ? BASE + "index.html" : url.pathname;
+  e.respondWith(caches.open(CACHE).then(c => c.match(clave)).then(r => r ||
+    fetch(req, { cache: "no-store" }).then(res => guardar(CACHE, clave, res))
+      .catch(() => caches.match(req, { ignoreSearch: true }).then(x => x || Response.error()))));
 });
